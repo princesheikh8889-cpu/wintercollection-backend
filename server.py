@@ -66,11 +66,11 @@ DEFAULT_PRODUCTS = [
     {"id": 39, "name": "Insulated Lace-Up Work Boots", "category": "shoes", "price": 3450, "image": "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=600&q=80", "desc": "Heavy-duty winter boots with padded collar.", "sizes": ["40", "41", "42", "43", "44"]},
     {"id": 40, "name": "Thermal Running Sneakers", "category": "shoes", "price": 2550, "image": "https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=600&q=80", "desc": "Lightweight cushioned sneakers for cold mornings.", "sizes": ["40", "41", "42", "43"]},
     # Mufflers & Winter Accessories
-    {"id": 41, "name": "Plaid Tartan Wool Muffler", "category": "accessories", "price": 750, "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", "desc": "Classic red & black check winter muffler.", "sizes": ["One Size"]},
-    {"id": 42, "name": "Knitted Cable Muffler", "category": "accessories", "price": 800, "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", "desc": "Extra-long chunky knit wool muffler.", "sizes": ["One Size"]},
-    {"id": 43, "name": "Pashmina Fringed Muffler", "category": "accessories", "price": 950, "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", "desc": "Soft pashmina-blend muffler in camel.", "sizes": ["One Size"]},
+    {"id": 41, "name": "Plaid Tartan Wool Muffler", "category": "accessories", "price": 750, "image": "https://images.unsplash.com/photo-1545127398-14699f92334b?auto=format&fit=crop&w=600&q=80", "desc": "Classic red & black check winter muffler.", "sizes": ["One Size"]},
+    {"id": 42, "name": "Knitted Cable Muffler", "category": "accessories", "price": 800, "image": "https://images.unsplash.com/photo-1609803384069-19f3e5a70e75?auto=format&fit=crop&w=600&q=80", "desc": "Extra-long chunky knit wool muffler.", "sizes": ["One Size"]},
+    {"id": 43, "name": "Pashmina Fringed Muffler", "category": "accessories", "price": 950, "image": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=80", "desc": "Soft pashmina-blend muffler in camel.", "sizes": ["One Size"]},
     {"id": 44, "name": "Thermal Fleece Neck Warmer", "category": "accessories", "price": 500, "image": "https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=600&q=80", "desc": "Windproof fleece neck gaiter for bikers.", "sizes": ["One Size"]},
-    {"id": 45, "name": "Striped Men's Wool Muffler", "category": "accessories", "price": 700, "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", "desc": "Navy & grey striped formal winter muffler.", "sizes": ["One Size"]},
+    {"id": 45, "name": "Striped Men's Wool Muffler", "category": "accessories", "price": 700, "image": "https://images.unsplash.com/photo-1516762689617-e1cffcef479d?auto=format&fit=crop&w=600&q=80", "desc": "Navy & grey striped formal winter muffler.", "sizes": ["One Size"]},
 ]
 
 
