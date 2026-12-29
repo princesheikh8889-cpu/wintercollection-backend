@@ -31,12 +31,24 @@ DEFAULT_PRODUCTS = [
     {"id": 8, "name": "High-Top Winter Sneakers", "category": "shoes", "price": 2500, "image": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80", "desc": "Weatherproof suede sneakers with cushioned insole.", "sizes": ["40", "41", "42", "43"]},
     {"id": 9, "name": "Cashmere Blend Scarf", "category": "accessories", "price": 850, "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", "desc": "Soft fringed winter scarf in charcoal.", "sizes": ["One Size"]},
     {"id": 10, "name": "Ribbed Knit Beanie", "category": "accessories", "price": 550, "image": "https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=600&q=80", "desc": "Warm stretch-fit winter beanie.", "sizes": ["One Size"]},
+    {"id": 11, "name": "Zip-Up Fleece Hoodie", "category": "hoodies", "price": 1950, "image": "https://images.unsplash.com/photo-1509942774463-acf339cf87d5?auto=format&fit=crop&w=600&q=80", "desc": "Full-zip heavyweight cotton fleece hoodie.", "sizes": ["S", "M", "L", "XL"]},
+    {"id": 12, "name": "Graphic Streetwear Hoodie", "category": "hoodies", "price": 2100, "image": "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=600&q=80", "desc": "Relaxed fit brushed fleece with minimal print.", "sizes": ["S", "M", "L"]},
+    {"id": 13, "name": "Pullover Thermal Hoodie", "category": "hoodies", "price": 1750, "image": "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=600&q=80", "desc": "Everyday warm hoodie with double-lined hood.", "sizes": ["S", "M", "L", "XL"]},
+    {"id": 14, "name": "V-Neck Cashmere Sweater", "category": "sweaters", "price": 2150, "image": "https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&w=600&q=80", "desc": "Soft breathable knit sweater for office & casual.", "sizes": ["S", "M", "L"]},
+    {"id": 15, "name": "Chunky Cardigan Sweater", "category": "sweaters", "price": 2450, "image": "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=600&q=80", "desc": "Button-up chunky knit cardigan for cold nights.", "sizes": ["S", "M", "L", "XL"]},
+    {"id": 16, "name": "Striped Winter Sweater", "category": "sweaters", "price": 1850, "image": "https://images.unsplash.com/photo-1614975059251-992f11792b9f?auto=format&fit=crop&w=600&q=80", "desc": "Cozy striped wool-cotton blend pullover.", "sizes": ["S", "M", "L"]},
+    {"id": 17, "name": "Waterproof Snow Boots", "category": "shoes", "price": 3200, "image": "https://images.unsplash.com/photo-1520639888713-7851133b1ed0?auto=format&fit=crop&w=600&q=80", "desc": "Heavy-duty insulated boots for rain & snow.", "sizes": ["40", "41", "42", "43", "44"]},
+    {"id": 18, "name": "Suede Desert Ankle Boots", "category": "shoes", "price": 2750, "image": "https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=600&q=80", "desc": "Classic winter suede boots with crepe sole.", "sizes": ["40", "41", "42", "43"]},
+    {"id": 19, "name": "Leather Combat Boots", "category": "shoes", "price": 3100, "image": "https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=600&q=80", "desc": "Rugged lace-up leather boots with warm lining.", "sizes": ["40", "41", "42", "43", "44"]},
+    {"id": 20, "name": "Fleece-Lined Slip-On Shoes", "category": "shoes", "price": 2200, "image": "https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=600&q=80", "desc": "Easy slip-on winter sneakers with plush interior.", "sizes": ["40", "41", "42", "43"]},
 ]
 
 
 def seed_products():
-    if products_col.count_documents({}) == 0:
-        products_col.insert_many([dict(p) for p in DEFAULT_PRODUCTS])
+    existing_ids = {p["id"] for p in products_col.find({}, {"id": 1, "_id": 0})}
+    missing = [dict(p) for p in DEFAULT_PRODUCTS if p["id"] not in existing_ids]
+    if missing:
+        products_col.insert_many(missing)
 
 
 def require_admin(f):
