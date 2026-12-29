@@ -1,0 +1,229 @@
+import os
+import random
+from datetime import datetime
+from functools import wraps
+from flask import Flask, request, jsonify, send_from_directory
+from pymongo import MongoClient
+from dotenv import load_dotenv
+
+load_dotenv()
+
+app = Flask(__name__, static_folder=".", static_url_path="")
+
+MONGODB_URI = os.getenv("MONGODB_URI")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
+PORT = int(os.getenv("PORT", 5000))
+
+client = MongoClient(MONGODB_URI)
+db = client["expowinter"]
+products_col = db["products"]
+users_col = db["users"]
+orders_col = db["orders"]
+
+DEFAULT_PRODUCTS = [
+    {"id": 1, "name": "Heavyweight Fleece Hoodie", "category": "hoodies", "price": 1850, "image": "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=600&q=80", "desc": "400gsm brushed fleece, kangaroo pocket & warm hood.", "sizes": ["S", "M", "L", "XL"]},
+    {"id": 2, "name": "Oversized Sherpa Hoodie", "category": "hoodies", "price": 2200, "image": "https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?auto=format&fit=crop&w=600&q=80", "desc": "Ultra-soft sherpa lining for freezing evenings.", "sizes": ["M", "L", "XL"]},
+    {"id": 3, "name": "Cable-Knit Wool Sweater", "category": "sweaters", "price": 1950, "image": "https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=600&q=80", "desc": "Classic ribbed crew-neck wool blend sweater.", "sizes": ["S", "M", "L", "XL"]},
+    {"id": 4, "name": "Turtleneck Merino Pullover", "category": "sweaters", "price": 2300, "image": "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=600&q=80", "desc": "Slim-fit merino wool turtleneck for layering.", "sizes": ["S", "M", "L"]},
+    {"id": 5, "name": "Insulated Puffer Jacket", "category": "jackets", "price": 3400, "image": "https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=600&q=80", "desc": "Water-resistant shell with thermal down-fill.", "sizes": ["M", "L", "XL"]},
+    {"id": 6, "name": "Wool Trench Overcoat", "category": "jackets", "price": 4200, "image": "https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=600&q=80", "desc": "Tailored winter overcoat with satin lining.", "sizes": ["M", "L", "XL"]},
+    {"id": 7, "name": "Thermal Chelsea Boots", "category": "shoes", "price": 2950, "image": "https://images.unsplash.com/photo-1638247025967-b4e38f787b76?auto=format&fit=crop&w=600&q=80", "desc": "Faux-fur lined leather boots with anti-slip sole.", "sizes": ["40", "41", "42", "43", "44"]},
+    {"id": 8, "name": "High-Top Winter Sneakers", "category": "shoes", "price": 2500, "image": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80", "desc": "Weatherproof suede sneakers with cushioned insole.", "sizes": ["40", "41", "42", "43"]},
+    {"id": 9, "name": "Cashmere Blend Scarf", "category": "accessories", "price": 850, "image": "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", "desc": "Soft fringed winter scarf in charcoal.", "sizes": ["One Size"]},
+    {"id": 10, "name": "Ribbed Knit Beanie", "category": "accessories", "price": 550, "image": "https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=600&q=80", "desc": "Warm stretch-fit winter beanie.", "sizes": ["One Size"]},
+]
+
+
+def seed_products():
+    if products_col.count_documents({}) == 0:
+        products_col.insert_many([dict(p) for p in DEFAULT_PRODUCTS])
+
+
+def require_admin(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        pw = request.headers.get("X-Admin-Password", "")
+        if pw != ADMIN_PASSWORD:
+            return jsonify({"error": "Unauthorized: Invalid admin password"}), 401
+        return f(*args, **kwargs)
+    return decorated
+
+
+@app.route("/")
+def index():
+    return send_from_directory(".", "index.html")
+
+
+# --- Products ---
+@app.route("/api/products", methods=["GET"])
+def get_products():
+    seed_products()
+    items = list(products_col.find({}, {"_id": 0}))
+    return jsonify(items)
+
+
+@app.route("/api/products", methods=["POST"])
+@require_admin
+def add_product():
+    data = request.json or {}
+    cat = data.get("category", "hoodies")
+    prod = {
+        "id": int(datetime.now().timestamp() * 1000),
+        "name": data.get("name", "").strip(),
+        "category": cat,
+        "price": int(data.get("price", 0)),
+        "image": data.get("image", "").strip(),
+        "icon": data.get("icon", "🧥"),
+        "desc": data.get("desc", "").strip(),
+        "sizes": ["40", "41", "42", "43", "44"] if cat == "shoes" else ["S", "M", "L", "XL"],
+    }
+    products_col.insert_one(dict(prod))
+    return jsonify(prod), 201
+
+
+@app.route("/api/products/<int:prod_id>", methods=["DELETE"])
+@require_admin
+def delete_product(prod_id):
+    res = products_col.delete_one({"id": prod_id})
+    if res.deleted_count == 0:
+        return jsonify({"error": "Product not found"}), 404
+    return jsonify({"ok": True})
+
+
+# --- Auth & Users ---
+@app.route("/api/auth/register", methods=["POST"])
+def register():
+    data = request.json or {}
+    email = data.get("email", "").strip().lower()
+    if not email or not data.get("password"):
+        return jsonify({"error": "Email and password required"}), 400
+    if users_col.find_one({"email": email}):
+        return jsonify({"error": "Account with this email already exists"}), 409
+
+    user = {
+        "name": data.get("name", "").strip(),
+        "email": email,
+        "phone": data.get("phone", "").strip(),
+        "address": data.get("address", "").strip(),
+        "password": data.get("password"),
+        "walletBalance": 5000,
+        "walletTx": [
+            {"title": "Welcome Bonus", "amount": 5000, "type": "credit", "date": datetime.now().strftime("%Y-%m-%d")}
+        ],
+    }
+    users_col.insert_one(dict(user))
+    user.pop("password", None)
+    return jsonify(user), 201
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def login():
+    data = request.json or {}
+    email = data.get("email", "").strip().lower()
+    password = data.get("password", "")
+    user = users_col.find_one({"email": email, "password": password}, {"_id": 0, "password": 0})
+    if not user:
+        return jsonify({"error": "Invalid email or password"}), 401
+    return jsonify(user)
+
+
+# --- Wallet ---
+@app.route("/api/wallet/topup", methods=["POST"])
+def wallet_topup():
+    data = request.json or {}
+    email = data.get("email", "").strip().lower()
+    amount = int(data.get("amount", 0))
+    if not email or amount < 100:
+        return jsonify({"error": "Valid email and amount >= 100 required"}), 400
+
+    tx = {"title": "Wallet Top-Up (Online)", "amount": amount, "type": "credit", "date": datetime.now().strftime("%Y-%m-%d")}
+    res = users_col.find_one_and_update(
+        {"email": email},
+        {"$inc": {"walletBalance": amount}, "$push": {"walletTx": {"$each": [tx], "$position": 0}}},
+        projection={"_id": 0, "password": 0},
+        return_document=True,
+    )
+    if not res:
+        return jsonify({"error": "User not found"}), 404
+    return jsonify(res)
+
+
+# --- Orders ---
+@app.route("/api/orders", methods=["POST"])
+def place_order():
+    data = request.json or {}
+    total = int(data.get("total", 0))
+    method = data.get("paymentMethod", "COD")
+    email = (data.get("email") or "Guest").strip().lower()
+
+    if method == "Wallet":
+        if email == "guest":
+            return jsonify({"error": "Please login to pay with Wallet"}), 400
+        user = users_col.find_one({"email": email})
+        if not user or user.get("walletBalance", 0) < total:
+            return jsonify({"error": "Insufficient Wallet balance"}), 400
+        tx = {"title": "Order Payment", "amount": total, "type": "debit", "date": datetime.now().strftime("%Y-%m-%d")}
+        users_col.update_one(
+            {"email": email},
+            {"$inc": {"walletBalance": -total}, "$push": {"walletTx": {"$each": [tx], "$position": 0}}},
+        )
+
+    order = {
+        "id": f"ORD-{random.randint(100000, 999999)}",
+        "customer": data.get("customer", ""),
+        "phone": data.get("phone", ""),
+        "city": data.get("city", ""),
+        "address": data.get("address", ""),
+        "email": email,
+        "paymentMethod": method,
+        "items": data.get("items", []),
+        "total": total,
+        "status": "Pending",
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    orders_col.insert_one(dict(order))
+    return jsonify(order), 201
+
+
+@app.route("/api/orders/my", methods=["GET"])
+def my_orders():
+    email = request.args.get("email", "").strip().lower()
+    items = list(orders_col.find({"email": email}, {"_id": 0}).sort("date", -1))
+    return jsonify(items)
+
+
+# --- Admin ---
+@app.route("/api/admin/login", methods=["POST"])
+def admin_login():
+    pw = (request.json or {}).get("password", "")
+    if pw != ADMIN_PASSWORD:
+        return jsonify({"error": "Invalid admin password"}), 401
+    return jsonify({"ok": True})
+
+
+@app.route("/api/admin/orders", methods=["GET"])
+@require_admin
+def admin_orders():
+    items = list(orders_col.find({}, {"_id": 0}).sort("date", -1))
+    return jsonify(items)
+
+
+@app.route("/api/admin/orders/<order_id>", methods=["PATCH"])
+@require_admin
+def admin_update_order(order_id):
+    status = (request.json or {}).get("status", "Pending")
+    res = orders_col.update_one({"id": order_id}, {"$set": {"status": status}})
+    if res.matched_count == 0:
+        return jsonify({"error": "Order not found"}), 404
+    return jsonify({"ok": True, "status": status})
+
+
+@app.route("/api/admin/users", methods=["GET"])
+@require_admin
+def admin_users():
+    items = list(users_col.find({}, {"_id": 0, "password": 0}))
+    return jsonify(items)
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=PORT, debug=True)

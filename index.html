@@ -336,7 +336,19 @@
         <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
 
-      <div class="admin-stats">
+      <!-- Admin Password Lock -->
+      <div id="adminLockScreen">
+        <form onsubmit="handleAdminLogin(event)">
+          <div class="form-group">
+            <label>Admin Password</label>
+            <input type="password" id="adminPasswordInput" required placeholder="Enter admin password" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Unlock Admin Panel</button>
+        </form>
+      </div>
+
+      <div id="adminContent" class="hidden">
+        <div class="admin-stats">
         <div class="admin-stat">
           <span id="statProducts">0</span>
           <label>Products</label>
@@ -404,6 +416,7 @@
       <div id="adminUsersTab" class="admin-tab-content hidden">
         <div id="adminUsersList" class="orders-list"></div>
       </div>
+      </div><!-- end #adminContent -->
     </div>
   </div>
 

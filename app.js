@@ -1,43 +1,17 @@
-// Default Winter Collection Products
-const DEFAULT_PRODUCTS = [
-  { id: 1, name: "Heavyweight Fleece Hoodie", category: "hoodies", price: 1850, image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=600&q=80", desc: "400gsm brushed fleece, kangaroo pocket & warm hood.", sizes: ["S", "M", "L", "XL"] },
-  { id: 2, name: "Oversized Sherpa Hoodie", category: "hoodies", price: 2200, image: "https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?auto=format&fit=crop&w=600&q=80", desc: "Ultra-soft sherpa lining for freezing evenings.", sizes: ["M", "L", "XL"] },
-  { id: 3, name: "Cable-Knit Wool Sweater", category: "sweaters", price: 1950, image: "https://images.unsplash.com/photo-1576566588028-4147f3842f27?auto=format&fit=crop&w=600&q=80", desc: "Classic ribbed crew-neck wool blend sweater.", sizes: ["S", "M", "L", "XL"] },
-  { id: 4, name: "Turtleneck Merino Pullover", category: "sweaters", price: 2300, image: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=600&q=80", desc: "Slim-fit merino wool turtleneck for layering.", sizes: ["S", "M", "L"] },
-  { id: 5, name: "Insulated Puffer Jacket", category: "jackets", price: 3400, image: "https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=600&q=80", desc: "Water-resistant shell with thermal down-fill.", sizes: ["M", "L", "XL"] },
-  { id: 6, name: "Wool Trench Overcoat", category: "jackets", price: 4200, image: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=600&q=80", desc: "Tailored winter overcoat with satin lining.", sizes: ["M", "L", "XL"] },
-  { id: 7, name: "Thermal Chelsea Boots", category: "shoes", price: 2950, image: "https://images.unsplash.com/photo-1638247025967-b4e38f787b76?auto=format&fit=crop&w=600&q=80", desc: "Faux-fur lined leather boots with anti-slip sole.", sizes: ["40", "41", "42", "43", "44"] },
-  { id: 8, name: "High-Top Winter Sneakers", category: "shoes", price: 2500, image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80", desc: "Weatherproof suede sneakers with cushioned insole.", sizes: ["40", "41", "42", "43"] },
-  { id: 9, name: "Cashmere Blend Scarf", category: "accessories", price: 850, image: "https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80", desc: "Soft fringed winter scarf in charcoal.", sizes: ["One Size"] },
-  { id: 10, name: "Ribbed Knit Beanie", category: "accessories", price: 550, image: "https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=600&q=80", desc: "Warm stretch-fit winter beanie.", sizes: ["One Size"] }
-];
-
-// State loaded from localStorage (bump version to refresh default images & prices)
-let products = JSON.parse(localStorage.getItem("ft_products_v2")) || DEFAULT_PRODUCTS;
+// State
+let products = [];
 let cart = JSON.parse(localStorage.getItem("ft_cart")) || [];
 let wishlist = JSON.parse(localStorage.getItem("ft_wishlist")) || [];
-let users = JSON.parse(localStorage.getItem("ft_users")) || [
-  { name: "Demo User", email: "user@example.com", phone: "0300-1234567", address: "Gulberg III, Lahore", password: "123" }
-];
 let currentUser = JSON.parse(localStorage.getItem("ft_currentUser")) || null;
-let walletBalance = Number(localStorage.getItem("ft_wallet") ?? 5000);
-let walletTx = JSON.parse(localStorage.getItem("ft_walletTx")) || [
-  { title: "Welcome Bonus", amount: 5000, type: "credit", date: "Initial Balance" }
-];
-let orders = JSON.parse(localStorage.getItem("ft_orders")) || [];
+let adminPassword = sessionStorage.getItem("ft_adminPw") || "";
 
 let activeCategory = "all";
 const selectedSizes = {};
 
-function saveState() {
-  localStorage.setItem("ft_products_v2", JSON.stringify(products));
+function saveLocal() {
   localStorage.setItem("ft_cart", JSON.stringify(cart));
   localStorage.setItem("ft_wishlist", JSON.stringify(wishlist));
-  localStorage.setItem("ft_users", JSON.stringify(users));
   localStorage.setItem("ft_currentUser", JSON.stringify(currentUser));
-  localStorage.setItem("ft_wallet", String(walletBalance));
-  localStorage.setItem("ft_walletTx", JSON.stringify(walletTx));
-  localStorage.setItem("ft_orders", JSON.stringify(orders));
 }
 
 function formatRs(num) {
@@ -51,7 +25,25 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove("show"), 2600);
 }
 
-// Render Products
+async function api(url, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (adminPassword) headers["X-Admin-Password"] = adminPassword;
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+// Load Products from MongoDB
+async function loadProducts() {
+  try {
+    products = await api("/api/products");
+    renderProducts();
+  } catch (err) {
+    showToast("Failed to load products: " + err.message);
+  }
+}
+
 function filterCategory(cat) {
   activeCategory = cat;
   document.querySelectorAll(".pill").forEach(p => {
@@ -89,20 +81,20 @@ function renderProducts() {
 
   grid.innerHTML = list.map(p => {
     const isSaved = wishlist.includes(p.id);
-    const currentSize = selectedSizes[p.id] || p.sizes[0];
+    const currentSize = selectedSizes[p.id] || (p.sizes && p.sizes[0]) || "M";
     return `
       <div class="product-card">
         <div class="product-img">
           <span class="cat-badge">${p.category}</span>
           <button class="wishlist-btn" onclick="toggleWishlist(${p.id})" title="Save">${isSaved ? "❤️" : "🤍"}</button>
-          <img src="${p.image || ''}" alt="${p.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-          <span class="img-fallback" style="display:none;">${p.icon || '🧥'}</span>
+          <img src="${p.image || ""}" alt="${p.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <span class="img-fallback" style="display:none;">${p.icon || "🧥"}</span>
         </div>
         <div class="product-body">
           <h3>${p.name}</h3>
           <p class="product-desc">${p.desc}</p>
           <div class="size-row">
-            ${p.sizes.map(s => `<button class="size-chip ${s === currentSize ? "selected" : ""}" onclick="selectSize(${p.id}, '${s}')">${s}</button>`).join("")}
+            ${(p.sizes || ["M"]).map(s => `<button class="size-chip ${s === currentSize ? "selected" : ""}" onclick="selectSize(${p.id}, '${s}')">${s}</button>`).join("")}
           </div>
           <div class="product-footer">
             <span class="price">${formatRs(p.price)}</span>
@@ -122,7 +114,7 @@ function toggleWishlist(id) {
     wishlist.push(id);
     showToast("Saved to Wishlist ❤️");
   }
-  saveState();
+  saveLocal();
   updateUI();
   renderProducts();
 }
@@ -131,14 +123,14 @@ function toggleWishlist(id) {
 function addToCart(id) {
   const prod = products.find(p => p.id === id);
   if (!prod) return;
-  const size = selectedSizes[id] || prod.sizes[0];
+  const size = selectedSizes[id] || (prod.sizes && prod.sizes[0]) || "M";
   const existing = cart.find(c => c.id === id && c.size === size);
   if (existing) {
     existing.qty += 1;
   } else {
     cart.push({ id: prod.id, name: prod.name, price: prod.price, image: prod.image, icon: prod.icon, size, qty: 1 });
   }
-  saveState();
+  saveLocal();
   updateUI();
   showToast(`${prod.name} (${size}) added to cart!`);
 }
@@ -146,7 +138,7 @@ function addToCart(id) {
 function updateCartQty(idx, delta) {
   cart[idx].qty += delta;
   if (cart[idx].qty <= 0) cart.splice(idx, 1);
-  saveState();
+  saveLocal();
   updateUI();
 }
 
@@ -194,7 +186,7 @@ function renderCart() {
 function openModal(id) {
   document.getElementById(id).classList.add("open");
   if (id === "walletModal") renderWallet();
-  if (id === "adminModal") renderAdmin();
+  if (id === "adminModal") renderAdminModal();
 }
 
 function closeModal(id) {
@@ -215,7 +207,7 @@ function openCheckout() {
   }
   const { total } = getCartTotals();
   document.getElementById("chkOrderTotal").textContent = formatRs(total);
-  document.getElementById("chkWalletBalance").textContent = formatRs(walletBalance);
+  document.getElementById("chkWalletBalance").textContent = formatRs(currentUser ? currentUser.walletBalance : 0);
   openModal("checkoutModal");
 }
 
@@ -224,45 +216,40 @@ function togglePaymentDetails() {
   document.getElementById("onlinePaymentFields").classList.toggle("hidden", method !== "Online");
 }
 
-function placeOrder(e) {
+async function placeOrder(e) {
   e.preventDefault();
   const method = document.querySelector('input[name="paymentMethod"]:checked').value;
   const { total } = getCartTotals();
+  const paymentLabel = method === "Online" ? `Online (${document.getElementById("onlineGateway").value})` : method;
 
-  if (method === "Wallet") {
-    if (walletBalance < total) {
-      showToast("Insufficient Wallet balance! Please add funds.");
-      return;
-    }
-    walletBalance -= total;
-    walletTx.unshift({
-      title: `Order Payment`,
-      amount: total,
-      type: "debit",
-      date: new Date().toLocaleDateString()
+  try {
+    const order = await api("/api/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        customer: document.getElementById("chkName").value,
+        phone: document.getElementById("chkPhone").value,
+        city: document.getElementById("chkCity").value,
+        address: document.getElementById("chkAddress").value,
+        email: currentUser ? currentUser.email : "Guest",
+        paymentMethod: paymentLabel,
+        items: cart,
+        total
+      })
     });
+
+    if (method === "Wallet" && currentUser) {
+      currentUser.walletBalance -= total;
+      currentUser.walletTx.unshift({ title: "Order Payment", amount: total, type: "debit", date: new Date().toISOString().slice(0, 10) });
+    }
+
+    cart = [];
+    saveLocal();
+    updateUI();
+    closeModal("checkoutModal");
+    showToast(`Order ${order.id} placed via ${order.paymentMethod}!`);
+  } catch (err) {
+    showToast(err.message);
   }
-
-  const newOrder = {
-    id: "ORD-" + Math.floor(100000 + Math.random() * 900000),
-    customer: document.getElementById("chkName").value,
-    phone: document.getElementById("chkPhone").value,
-    city: document.getElementById("chkCity").value,
-    address: document.getElementById("chkAddress").value,
-    email: currentUser ? currentUser.email : "Guest",
-    paymentMethod: method === "Online" ? `Online (${document.getElementById("onlineGateway").value})` : method,
-    items: [...cart],
-    total,
-    status: "Pending",
-    date: new Date().toLocaleString()
-  };
-
-  orders.unshift(newOrder);
-  cart = [];
-  saveState();
-  updateUI();
-  closeModal("checkoutModal");
-  showToast(`Order ${newOrder.id} placed via ${newOrder.paymentMethod}!`);
 }
 
 // Account / Auth
@@ -279,53 +266,58 @@ function switchAuthTab(tab) {
   });
 }
 
-function handleLogin(e) {
+async function handleLogin(e) {
   e.preventDefault();
-  const email = document.getElementById("loginEmail").value.trim();
-  const pass = document.getElementById("loginPassword").value;
-  const user = users.find(u => u.email === email && u.password === pass);
-  if (!user) {
-    showToast("Invalid email or password!");
-    return;
+  try {
+    const user = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({
+        email: document.getElementById("loginEmail").value.trim(),
+        password: document.getElementById("loginPassword").value
+      })
+    });
+    currentUser = user;
+    saveLocal();
+    updateUI();
+    renderAccountModal();
+    showToast(`Welcome back, ${user.name}!`);
+  } catch (err) {
+    showToast(err.message);
   }
-  currentUser = user;
-  saveState();
-  updateUI();
-  renderAccountModal();
-  showToast(`Welcome back, ${user.name}!`);
 }
 
-function handleRegister(e) {
+async function handleRegister(e) {
   e.preventDefault();
-  const email = document.getElementById("regEmail").value.trim();
-  if (users.some(u => u.email === email)) {
-    showToast("Account with this email already exists!");
-    return;
+  try {
+    const user = await api("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("regName").value.trim(),
+        email: document.getElementById("regEmail").value.trim(),
+        phone: document.getElementById("regPhone").value.trim(),
+        address: document.getElementById("regAddress").value.trim(),
+        password: document.getElementById("regPassword").value
+      })
+    });
+    currentUser = user;
+    saveLocal();
+    updateUI();
+    renderAccountModal();
+    showToast("Account created with Rs. 5,000 welcome bonus!");
+  } catch (err) {
+    showToast(err.message);
   }
-  const newUser = {
-    name: document.getElementById("regName").value.trim(),
-    email,
-    phone: document.getElementById("regPhone").value.trim(),
-    address: document.getElementById("regAddress").value.trim(),
-    password: document.getElementById("regPassword").value
-  };
-  users.push(newUser);
-  currentUser = newUser;
-  saveState();
-  updateUI();
-  renderAccountModal();
-  showToast("Account created successfully!");
 }
 
 function logoutUser() {
   currentUser = null;
-  saveState();
+  saveLocal();
   updateUI();
   renderAccountModal();
   showToast("Logged out");
 }
 
-function renderAccountModal() {
+async function renderAccountModal() {
   const authSec = document.getElementById("authSection");
   const profSec = document.getElementById("profileSection");
   if (!currentUser) {
@@ -343,115 +335,175 @@ function renderAccountModal() {
   document.getElementById("profilePhone").textContent = currentUser.phone;
   document.getElementById("profileAddress").textContent = currentUser.address;
 
-  const myOrders = orders.filter(o => o.email === currentUser.email);
-  document.getElementById("userOrdersList").innerHTML = myOrders.length
-    ? myOrders.map(o => `
-        <div class="order-card">
-          <div class="order-top"><span>${o.id}</span><span class="status-badge">${o.status}</span></div>
-          <div>${o.items.length} item(s) • ${formatRs(o.total)} • ${o.paymentMethod}</div>
-        </div>
-      `).join("")
-    : `<p style="color:var(--muted);font-size:0.85rem;">No orders yet.</p>`;
+  try {
+    const myOrders = await api(`/api/orders/my?email=${encodeURIComponent(currentUser.email)}`);
+    document.getElementById("userOrdersList").innerHTML = myOrders.length
+      ? myOrders.map(o => `
+          <div class="order-card">
+            <div class="order-top"><span>${o.id}</span><span class="status-badge">${o.status}</span></div>
+            <div>${o.items.length} item(s) • ${formatRs(o.total)} • ${o.paymentMethod}</div>
+          </div>
+        `).join("")
+      : `<p style="color:var(--muted);font-size:0.85rem;">No orders yet.</p>`;
+  } catch {
+    document.getElementById("userOrdersList").innerHTML = `<p style="color:var(--muted);font-size:0.85rem;">Could not load orders.</p>`;
+  }
 }
 
 // Wallet
 function renderWallet() {
-  document.getElementById("walletBalanceDisplay").textContent = formatRs(walletBalance);
-  document.getElementById("walletHistory").innerHTML = walletTx.map(tx => `
-    <div class="tx-item">
-      <div class="order-top">
-        <span>${tx.title}</span>
-        <strong style="color:${tx.type === "credit" ? "var(--success)" : "var(--danger)"}">
-          ${tx.type === "credit" ? "+" : "-"}${formatRs(tx.amount)}
-        </strong>
-      </div>
-      <span style="color:var(--muted);font-size:0.75rem;">${tx.date}</span>
-    </div>
-  `).join("");
+  const bal = currentUser ? currentUser.walletBalance : 0;
+  const txs = currentUser ? currentUser.walletTx : [];
+  document.getElementById("walletBalanceDisplay").textContent = formatRs(bal);
+  document.getElementById("walletHistory").innerHTML = txs.length
+    ? txs.map(tx => `
+        <div class="tx-item">
+          <div class="order-top">
+            <span>${tx.title}</span>
+            <strong style="color:${tx.type === "credit" ? "var(--success)" : "var(--danger)"}">
+              ${tx.type === "credit" ? "+" : "-"}${formatRs(tx.amount)}
+            </strong>
+          </div>
+          <span style="color:var(--muted);font-size:0.75rem;">${tx.date}</span>
+        </div>
+      `).join("")
+    : `<p style="color:var(--muted);font-size:0.85rem;">Login to view &amp; use your Wallet.</p>`;
 }
 
-function addWalletFunds(e) {
+async function addWalletFunds(e) {
   e.preventDefault();
+  if (!currentUser) {
+    showToast("Please login first to add funds to your Wallet!");
+    return;
+  }
   const amt = Number(document.getElementById("topupAmount").value);
-  if (amt < 100) return;
-  walletBalance += amt;
-  walletTx.unshift({
-    title: "Wallet Top-Up (Online)",
-    amount: amt,
-    type: "credit",
-    date: new Date().toLocaleDateString()
-  });
-  document.getElementById("topupAmount").value = "";
-  saveState();
-  updateUI();
-  renderWallet();
-  showToast(`${formatRs(amt)} added to your Wallet!`);
+  try {
+    const updatedUser = await api("/api/wallet/topup", {
+      method: "POST",
+      body: JSON.stringify({ email: currentUser.email, amount: amt })
+    });
+    currentUser = updatedUser;
+    document.getElementById("topupAmount").value = "";
+    saveLocal();
+    updateUI();
+    renderWallet();
+    showToast(`${formatRs(amt)} added to your Wallet!`);
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
-// Admin Dashboard
+// Admin Dashboard (Password Protected)
+async function handleAdminLogin(e) {
+  e.preventDefault();
+  const pw = document.getElementById("adminPasswordInput").value;
+  try {
+    await api("/api/admin/login", { method: "POST", body: JSON.stringify({ password: pw }) });
+    adminPassword = pw;
+    sessionStorage.setItem("ft_adminPw", pw);
+    document.getElementById("adminPasswordInput").value = "";
+    renderAdminModal();
+    showToast("Admin panel unlocked!");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
 function switchAdminTab(tab, btn) {
-  document.querySelectorAll("#adminModal .tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll("#adminContent .tab-btn").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
   document.getElementById("adminOrdersTab").classList.toggle("hidden", tab !== "orders");
   document.getElementById("adminAddProductTab").classList.toggle("hidden", tab !== "addProduct");
   document.getElementById("adminUsersTab").classList.toggle("hidden", tab !== "users");
 }
 
-function renderAdmin() {
-  document.getElementById("statProducts").textContent = products.length;
-  document.getElementById("statOrders").textContent = orders.length;
-  const rev = orders.reduce((s, o) => s + o.total, 0);
-  document.getElementById("statRevenue").textContent = formatRs(rev);
-  document.getElementById("statUsers").textContent = users.length;
+async function renderAdminModal() {
+  const lock = document.getElementById("adminLockScreen");
+  const content = document.getElementById("adminContent");
+  if (!adminPassword) {
+    lock.classList.remove("hidden");
+    content.classList.add("hidden");
+    return;
+  }
+  lock.classList.add("hidden");
+  content.classList.remove("hidden");
 
-  document.getElementById("adminOrdersList").innerHTML = orders.length
-    ? orders.map((o, i) => `
-        <div class="order-card">
-          <div class="order-top">
-            <span>${o.id} — ${o.customer} (${o.city})</span>
-            <select onchange="updateOrderStatus(${i}, this.value)" style="padding:2px 6px;border-radius:6px;">
-              <option ${o.status === "Pending" ? "selected" : ""}>Pending</option>
-              <option ${o.status === "Shipped" ? "selected" : ""}>Shipped</option>
-              <option ${o.status === "Delivered" ? "selected" : ""}>Delivered</option>
-            </select>
+  try {
+    const [allOrders, allUsers] = await Promise.all([
+      api("/api/admin/orders"),
+      api("/api/admin/users")
+    ]);
+
+    document.getElementById("statProducts").textContent = products.length;
+    document.getElementById("statOrders").textContent = allOrders.length;
+    const rev = allOrders.reduce((s, o) => s + o.total, 0);
+    document.getElementById("statRevenue").textContent = formatRs(rev);
+    document.getElementById("statUsers").textContent = allUsers.length;
+
+    document.getElementById("adminOrdersList").innerHTML = allOrders.length
+      ? allOrders.map(o => `
+          <div class="order-card">
+            <div class="order-top">
+              <span>${o.id} — ${o.customer} (${o.city})</span>
+              <select onchange="updateOrderStatus('${o.id}', this.value)" style="padding:2px 6px;border-radius:6px;">
+                <option ${o.status === "Pending" ? "selected" : ""}>Pending</option>
+                <option ${o.status === "Shipped" ? "selected" : ""}>Shipped</option>
+                <option ${o.status === "Delivered" ? "selected" : ""}>Delivered</option>
+              </select>
+            </div>
+            <div>${formatRs(o.total)} • ${o.paymentMethod} • ${o.phone}</div>
+            <div style="color:var(--muted);font-size:0.78rem;margin-top:4px;">${o.address} • ${o.date}</div>
           </div>
-          <div>${formatRs(o.total)} • ${o.paymentMethod} • ${o.phone}</div>
-        </div>
-      `).join("")
-    : `<p style="color:var(--muted);">No orders placed yet.</p>`;
+        `).join("")
+      : `<p style="color:var(--muted);">No orders placed yet.</p>`;
 
-  document.getElementById("adminUsersList").innerHTML = users.map(u => `
-    <div class="order-card">
-      <div class="order-top"><span>${u.name}</span><span>${u.phone}</span></div>
-      <div style="color:var(--muted);">${u.email} • ${u.address}</div>
-    </div>
-  `).join("");
+    document.getElementById("adminUsersList").innerHTML = allUsers.map(u => `
+      <div class="order-card">
+        <div class="order-top"><span>${u.name}</span><span>${u.phone}</span></div>
+        <div style="color:var(--muted);">${u.email} • ${u.address} • Wallet: ${formatRs(u.walletBalance)}</div>
+      </div>
+    `).join("");
+  } catch (err) {
+    adminPassword = "";
+    sessionStorage.removeItem("ft_adminPw");
+    renderAdminModal();
+    showToast("Session expired or invalid password");
+  }
 }
 
-function updateOrderStatus(idx, status) {
-  orders[idx].status = status;
-  saveState();
-  showToast(`Order ${orders[idx].id} marked ${status}`);
+async function updateOrderStatus(orderId, status) {
+  try {
+    await api(`/api/admin/orders/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    });
+    showToast(`Order ${orderId} marked ${status}`);
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
-function adminAddProduct(e) {
+async function adminAddProduct(e) {
   e.preventDefault();
-  const cat = document.getElementById("admProdCat").value;
-  const newProd = {
-    id: Date.now(),
-    name: document.getElementById("admProdName").value.trim(),
-    category: cat,
-    price: Number(document.getElementById("admProdPrice").value),
-    icon: document.getElementById("admProdIcon").value || "🧥",
-    desc: document.getElementById("admProdDesc").value.trim(),
-    sizes: cat === "shoes" ? ["40", "41", "42", "43", "44"] : ["S", "M", "L", "XL"]
-  };
-  products.unshift(newProd);
-  saveState();
-  renderProducts();
-  renderAdmin();
-  e.target.reset();
-  showToast(`${newProd.name} added to Winter Collection!`);
+  try {
+    const newProd = await api("/api/products", {
+      method: "POST",
+      body: JSON.stringify({
+        name: document.getElementById("admProdName").value.trim(),
+        category: document.getElementById("admProdCat").value,
+        price: Number(document.getElementById("admProdPrice").value),
+        icon: document.getElementById("admProdIcon").value || "🧥",
+        desc: document.getElementById("admProdDesc").value.trim()
+      })
+    });
+    products.unshift(newProd);
+    renderProducts();
+    renderAdminModal();
+    e.target.reset();
+    showToast(`${newProd.name} added to MongoDB!`);
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 // Global UI Sync
@@ -459,11 +511,11 @@ function updateUI() {
   const count = cart.reduce((s, i) => s + i.qty, 0);
   document.getElementById("cartCount").textContent = count;
   document.getElementById("wishlistCount").textContent = wishlist.length;
-  document.getElementById("navWalletBalance").textContent = formatRs(walletBalance);
+  document.getElementById("navWalletBalance").textContent = formatRs(currentUser ? currentUser.walletBalance : 0);
   document.getElementById("navUserLabel").textContent = currentUser ? currentUser.name.split(" ")[0] : "Account";
   renderCart();
 }
 
 // Init
 updateUI();
-renderProducts();
+loadProducts();
